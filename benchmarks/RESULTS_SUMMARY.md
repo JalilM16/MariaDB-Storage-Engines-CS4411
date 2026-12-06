@@ -4,7 +4,7 @@
 one engine running at a time, same 2 GB cache for InnoDB / Aria / MyRocks. ColumnStore 25.10.6 sizes its own
 memory from total RAM (a limitation to mention). Laptop: 8 cores, 32 GB RAM. Every number is the **median of 3 runs**.
 
-## 1. OLTP: sysbench (tests H1: "InnoDB and MyRocks lead on OLTP") ✅ SUPPORTED
+## 1. OLTP: sysbench (tests H1: "InnoDB and MyRocks lead on OLTP"): SUPPORTED
 4 tables × 100,000 rows, 8 threads, 60 s per run. Charts: `sysbench_tps.png`, `sysbench_p95_ms.png`
 
 | Engine | point_select TPS | p95 | read_write TPS | p95 | write_only TPS | p95 |
@@ -14,7 +14,7 @@ memory from total RAM (a limitation to mention). Laptop: 8 cores, 32 GB RAM. Eve
 | Aria | 34,368 | 0.42 ms | 415 | 32.53 ms | 814 | 18.95 ms |
 | ColumnStore | cannot run | | | | | |
 
-## 2. Analytics: TPC-H, scale factor 1, about 1 GB, 22 queries (tests H3: "ColumnStore leads on analytics") ✅ STRONGLY SUPPORTED
+## 2. Analytics: TPC-H, scale factor 1, about 1 GB, 22 queries (tests H3: "ColumnStore leads on analytics"): STRONGLY SUPPORTED
 Charts: `tpch_total.png`, `tpch_per_query.png`
 
 | Engine | Total of 22 query medians | Queries won | Failed |
@@ -27,7 +27,7 @@ Charts: `tpch_total.png`, `tpch_per_query.png`
 - InnoDB wins the small, selective queries (Q4, Q11, Q17, Q19, Q20, Q22), where an index finds a few rows
   faster than ColumnStore can scan.
 
-## 3. Storage (tests H2: "MyRocks uses the least storage") ❌ NOT SUPPORTED
+## 3. Storage (tests H2: "MyRocks uses the least storage"): NOT SUPPORTED
 Chart: `disk_size.png`. Size on disk measured with `du`, including data and indexes:
 
 | Engine | On disk | vs InnoDB |
