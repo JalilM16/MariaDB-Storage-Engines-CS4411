@@ -14,6 +14,9 @@ experiments in our report.
 | [`benchmarks/`](benchmarks/) | 7 Performance Case Study | Docker lab (one container per engine), sysbench OLTP runs, TPC-H SF1 load, index build and 22 queries, disk-size measurements, raw results, CSVs and charts |
 | [`experiments/`](experiments/) | 5 Query Processing, 6 Transactions | Optimizer/statistics experiments and transaction experiments (rollback, isolation levels, concurrent writes, simulated crash) |
 
+The presentation demo uses a separate application, an online store (C++/Qt) built on MariaDB with InnoDB:
+https://github.com/Samkolodii/OnlineStoreCS4411
+
 ## Software
 
 - MariaDB 11.8 LTS (11.8.9 in Docker for the benchmarks). Our proposal named 12.3, but ColumnStore is not
