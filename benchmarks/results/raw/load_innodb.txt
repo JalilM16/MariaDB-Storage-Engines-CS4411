@@ -1,0 +1,8 @@
+region 37 ms
+nation 36 ms
+supplier 109 ms
+part 812 ms
+partsupp 3275 ms
+customer 789 ms
+orders 6170 ms
+lineitem 30904 ms

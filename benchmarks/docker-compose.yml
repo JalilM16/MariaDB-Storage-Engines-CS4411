@@ -1,0 +1,49 @@
+services:
+  innodb:
+    image: mariadb:11.8
+    ports: ["3307:3306"]
+    environment: { MARIADB_ROOT_PASSWORD: bench }
+    volumes:
+      - ./conf/innodb.cnf:/etc/mysql/conf.d/bench.cnf:ro
+      - innodb-data:/var/lib/mysql
+
+  aria:
+    image: mariadb:11.8
+    ports: ["3308:3306"]
+    environment: { MARIADB_ROOT_PASSWORD: bench }
+    volumes:
+      - ./conf/aria.cnf:/etc/mysql/conf.d/bench.cnf:ro
+      - aria-data:/var/lib/mysql
+
+  myrocks:
+    build: ./myrocks
+    ports: ["3309:3306"]
+    environment: { MARIADB_ROOT_PASSWORD: bench }
+    volumes:
+      - ./conf/myrocks.cnf:/etc/mysql/conf.d/bench.cnf:ro
+      - myrocks-data:/var/lib/mysql
+
+  columnstore:
+    build: ./columnstore
+    ports: ["3310:3306"]
+    shm_size: 512m
+    stop_grace_period: 60s
+    environment: { MARIADB_ROOT_PASSWORD: bench }
+    volumes:
+      - columnstore-mysql:/var/lib/mysql
+      - columnstore-data:/var/lib/columnstore
+
+  tools:
+    build: ./tools
+    command: sleep infinity
+    volumes:
+      - ./:/bench
+      - tpch-data:/data
+
+volumes:
+  innodb-data:
+  aria-data:
+  myrocks-data:
+  columnstore-mysql:
+  columnstore-data:
+  tpch-data:

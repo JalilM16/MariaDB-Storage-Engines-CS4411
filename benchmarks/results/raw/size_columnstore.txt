@@ -1,0 +1,10 @@
+table_name	engine	data_mb	index_mb	total_mb
+supplier	Columnstore	0.0	0.0	0.0
+partsupp	Columnstore	0.0	0.0	0.0
+nation	Columnstore	0.0	0.0	0.0
+orders	Columnstore	0.0	0.0	0.0
+customer	Columnstore	0.0	0.0	0.0
+region	Columnstore	0.0	0.0	0.0
+part	Columnstore	0.0	0.0	0.0
+lineitem	Columnstore	0.0	0.0	0.0
+du_mb 511	/var/lib/columnstore/data1

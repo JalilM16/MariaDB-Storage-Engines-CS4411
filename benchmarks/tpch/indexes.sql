@@ -1,0 +1,16 @@
+ALTER TABLE region   ADD PRIMARY KEY (r_regionkey);
+ALTER TABLE nation   ADD PRIMARY KEY (n_nationkey);
+ALTER TABLE part     ADD PRIMARY KEY (p_partkey);
+ALTER TABLE supplier ADD PRIMARY KEY (s_suppkey);
+ALTER TABLE partsupp ADD PRIMARY KEY (ps_partkey, ps_suppkey);
+ALTER TABLE customer ADD PRIMARY KEY (c_custkey);
+ALTER TABLE orders   ADD PRIMARY KEY (o_orderkey);
+ALTER TABLE lineitem ADD PRIMARY KEY (l_orderkey, l_linenumber);
+CREATE INDEX idx_n_regionkey ON nation(n_regionkey);
+CREATE INDEX idx_s_nationkey ON supplier(s_nationkey);
+CREATE INDEX idx_ps_suppkey  ON partsupp(ps_suppkey);
+CREATE INDEX idx_c_nationkey ON customer(c_nationkey);
+CREATE INDEX idx_o_custkey   ON orders(o_custkey);
+CREATE INDEX idx_o_orderdate ON orders(o_orderdate);
+CREATE INDEX idx_l_partsupp  ON lineitem(l_partkey, l_suppkey);
+CREATE INDEX idx_l_shipdate  ON lineitem(l_shipdate);

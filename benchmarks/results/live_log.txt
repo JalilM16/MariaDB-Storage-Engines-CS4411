@@ -1,0 +1,149 @@
+
+===== 17:28:21  START. Engines are switched one at a time (fairness rule).
+myrocks lineitem rows: 6001215
+
+===== 17:28:24  STEP 7: disk size for myrocks
+table_name	engine	data_mb	index_mb	total_mb
+lineitem	ROCKSDB	483.3	97.3	580.6
+orders	ROCKSDB	102.8	19.3	122.1
+partsupp	ROCKSDB	57.8	4.4	62.2
+customer	ROCKSDB	17.2	0.7	17.9
+part	ROCKSDB	17.7	0.0	17.7
+supplier	ROCKSDB	1.1	0.0	1.1
+region	ROCKSDB	0.0	0.0	0.0
+nation	ROCKSDB	0.0	0.0	0.0
+--- actual files on disk (du):
+2523	/var/lib/mysql/#rocksdb
+ Container benchmarks-myrocks-1 Stopping 
+ Container benchmarks-myrocks-1 Stopped 
+
+===== 17:28:26  Starting InnoDB
+ Container benchmarks-innodb-1 Starting 
+ Container benchmarks-innodb-1 Started 
+innodb is ready
+innodb lineitem rows: 6001215
+
+===== 17:28:32  STEP 7: disk size for innodb
+table_name	engine	data_mb	index_mb	total_mb
+lineitem	InnoDB	872.0	228.4	1100.3
+orders	InnoDB	196.7	44.1	240.8
+partsupp	InnoDB	138.7	12.5	151.2
+part	InnoDB	35.5	0.0	35.5
+customer	InnoDB	32.5	2.5	35.1
+supplier	InnoDB	2.5	0.2	2.7
+nation	InnoDB	0.0	0.0	0.0
+region	InnoDB	0.0	0.0	0.0
+--- actual files on disk (du):
+1576	/var/lib/mysql/tpch
+ Container benchmarks-innodb-1 Stopping 
+ Container benchmarks-innodb-1 Stopped 
+
+===== 17:28:33  Starting ColumnStore (slow start, about 45 s)
+ Container benchmarks-columnstore-1 Starting 
+ Container benchmarks-columnstore-1 Started 
+columnstore is ready
+
+===== 17:29:04  STEP 6c-1: loading TPC-H into ColumnStore
+region 1348 ms
+nation 1330 ms
+supplier 3315 ms
+part 4324 ms
+partsupp 6317 ms
+customer 3319 ms
+orders 9320 ms
+lineitem 39343 ms
+lineitem_rows
+6001215
+
+===== 17:30:15  STEP 6c-2: skipped for ColumnStore (it allows 0 indexes, a finding)
+
+===== 17:30:15  STEP 6c-3: 22 queries x 3 runs on ColumnStore
+run1 q1 1431 ms OK
+run1 q2 391 ms OK
+run1 q3 369 ms OK
+run1 q4 750 ms OK
+run1 q5 489 ms OK
+run1 q6 119 ms OK
+run1 q7 1161 ms OK
+run1 q8 382 ms OK
+run1 q9 1247 ms OK
+run1 q10 731 ms OK
+run1 q11 189 ms OK
+run1 q12 365 ms OK
+run1 q13 500 ms OK
+run1 q14 184 ms OK
+run1 q15 184 ms OK
+run1 q16 254 ms OK
+run1 q17 895 ms OK
+run1 q18 673 ms OK
+run1 q19 1091 ms OK
+run1 q20 584 ms OK
+run1 q21 1453 ms OK
+run1 q22 348 ms OK
+run2 q1 1283 ms OK
+run2 q2 247 ms OK
+run2 q3 242 ms OK
+run2 q4 552 ms OK
+run2 q5 394 ms OK
+run2 q6 99 ms OK
+run2 q7 967 ms OK
+run2 q8 332 ms OK
+run2 q9 1051 ms OK
+run2 q10 623 ms OK
+run2 q11 176 ms OK
+run2 q12 366 ms OK
+run2 q13 439 ms OK
+run2 q14 168 ms OK
+run2 q15 205 ms OK
+run2 q16 257 ms OK
+run2 q17 868 ms OK
+run2 q18 599 ms OK
+run2 q19 1333 ms OK
+run2 q20 584 ms OK
+run2 q21 1395 ms OK
+run2 q22 363 ms OK
+run3 q1 1267 ms OK
+run3 q2 248 ms OK
+run3 q3 273 ms OK
+run3 q4 474 ms OK
+run3 q5 393 ms OK
+run3 q6 105 ms OK
+run3 q7 995 ms OK
+run3 q8 326 ms OK
+run3 q9 1118 ms OK
+run3 q10 663 ms OK
+run3 q11 173 ms OK
+run3 q12 349 ms OK
+run3 q13 436 ms OK
+run3 q14 166 ms OK
+run3 q15 180 ms OK
+run3 q16 250 ms OK
+run3 q17 836 ms OK
+run3 q18 633 ms OK
+run3 q19 1145 ms OK
+run3 q20 564 ms OK
+run3 q21 1329 ms OK
+run3 q22 320 ms OK
+
+===== 17:30:54  STEP 7: disk size for columnstore
+table_name	engine	data_mb	index_mb	total_mb
+supplier	Columnstore	0.0	0.0	0.0
+partsupp	Columnstore	0.0	0.0	0.0
+nation	Columnstore	0.0	0.0	0.0
+orders	Columnstore	0.0	0.0	0.0
+customer	Columnstore	0.0	0.0	0.0
+region	Columnstore	0.0	0.0	0.0
+part	Columnstore	0.0	0.0	0.0
+lineitem	Columnstore	0.0	0.0	0.0
+--- actual files on disk (du):
+511	/var/lib/columnstore/data1
+ Container benchmarks-columnstore-1 Stopping 
+ Container benchmarks-columnstore-1 Stopped 
+
+===== 17:30:58  ALL DONE
+SERVICE       STATUS
+aria          Exited (0) 20 hours ago
+columnstore   Exited (0) Less than a second ago
+innodb        Exited (0) 2 minutes ago
+myrocks       Exited (0) 2 minutes ago
+tools         Up About an hour

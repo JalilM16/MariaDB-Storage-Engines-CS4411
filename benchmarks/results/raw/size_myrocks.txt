@@ -1,0 +1,13 @@
+table_name	engine	data_mb	index_mb	total_mb
+lineitem	ROCKSDB	483.3	97.3	580.6
+orders	ROCKSDB	102.8	19.3	122.1
+partsupp	ROCKSDB	57.8	4.4	62.2
+customer	ROCKSDB	17.2	0.7	17.9
+part	ROCKSDB	17.7	0.0	17.7
+supplier	ROCKSDB	1.1	0.0	1.1
+region	ROCKSDB	0.0	0.0	0.0
+nation	ROCKSDB	0.0	0.0	0.0
+du_mb 2523	/var/lib/mysql/#rocksdb
+du_mb_after_restart 886
+du_mb_after_compaction 864	/var/lib/mysql/#rocksdb
+note: first du (2523 MB) included WAL logs from the bulk load, cleared at restart

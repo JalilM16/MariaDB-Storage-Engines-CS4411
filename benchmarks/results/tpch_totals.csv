@@ -1,0 +1,4 @@
+engine,total_ms_22_queries
+ColumnStore,12522
+InnoDB,99728
+MyRocks,121240

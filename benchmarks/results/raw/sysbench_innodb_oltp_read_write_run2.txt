@@ -1,0 +1,37 @@
+sysbench 1.0.20 (using system LuaJIT 2.1.0-beta3)
+
+Running the test with following options:
+Number of threads: 8
+Initializing random number generator from current time
+
+
+Initializing worker threads...
+
+Threads started!
+
+SQL statistics:
+    queries performed:
+        read:                            1304198
+        write:                           370204
+        other:                           185491
+        total:                           1859893
+    transactions:                        92334  (1538.71 per sec.)
+    queries:                             1859893 (30994.47 per sec.)
+    ignored errors:                      823    (13.72 per sec.)
+    reconnects:                          0      (0.00 per sec.)
+
+General statistics:
+    total time:                          60.0062s
+    total number of events:              92334
+
+Latency (ms):
+         min:                                    2.81
+         avg:                                    5.20
+         max:                                   45.59
+         95th percentile:                        7.98
+         sum:                               479729.91
+
+Threads fairness:
+    events (avg/stddev):           11541.7500/259.04
+    execution time (avg/stddev):   59.9662/0.00
+

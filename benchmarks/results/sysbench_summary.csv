@@ -1,0 +1,13 @@
+engine,test,tps,p95_ms,ignored_errors,note
+Aria,point_select,34367.88,0.42,0,
+Aria,read_write,414.83,32.53,3,
+Aria,write_only,814.19,18.95,13,
+InnoDB,point_select,55937.72,0.19,0,
+InnoDB,read_write,1465.37,8.58,823,
+InnoDB,write_only,3854.07,2.86,0,
+MyRocks,point_select,47522.08,0.23,0,
+MyRocks,read_write,604.41,20.74,416,
+MyRocks,write_only,2228.82,5.57,888,
+ColumnStore,point_select,,,,"not supported: error 1069, ColumnStore allows 0 keys"
+ColumnStore,read_write,,,,"not supported: error 1069, ColumnStore allows 0 keys"
+ColumnStore,write_only,,,,"not supported: error 1069, ColumnStore allows 0 keys"
