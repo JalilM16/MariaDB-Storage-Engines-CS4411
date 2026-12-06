@@ -1,0 +1,13 @@
+services:
+  mariadb:
+    build: .
+    container_name: mdb-fin
+    environment:
+      MARIADB_ROOT_PASSWORD: fin
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./scripts:/work:ro
+      - mdbdata:/var/lib/mysql
+volumes:
+  mdbdata:

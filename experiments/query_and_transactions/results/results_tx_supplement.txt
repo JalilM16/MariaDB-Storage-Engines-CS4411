@@ -1,0 +1,20 @@
+
+==================================================================
+S1: T3 on MyRocks with session B's rocksdb_lock_wait_timeout = 10 s
+==================================================================
+B UPDATE took 4.05 s
+id	bal
+1	111
+
+==================================================================
+S2: T4 on Aria again, client errors NOT suppressed
+==================================================================
+session 1 finished all 200 transactions
+session 2 finished all 200 transactions
+session 3 finished all 200 transactions
+session 4 finished all 200 transactions
+--- Aria: expected 800, got 402
+
+==================================================================
+Supplement finished
+==================================================================

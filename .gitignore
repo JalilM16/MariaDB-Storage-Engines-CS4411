@@ -3,3 +3,8 @@ __pycache__/
 *.tbl
 Thumbs.db
 desktop.ini
+
+# Native-Windows MariaDB for experiments/query_and_transactions (server binaries, download, database files)
+experiments/query_and_transactions/native-win/data/
+experiments/query_and_transactions/native-win/download/
+experiments/query_and_transactions/native-win/mariadb-*-winx64/

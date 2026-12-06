@@ -1,0 +1,191 @@
+
+==================================================================
+T1: ROLLBACK
+==================================================================
+--- InnoDB
+--------------
+START TRANSACTION
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+UPDATE acct_innodb SET bal = bal - 50 WHERE id = 1
+--------------
+
+Query OK, 1 row affected
+Rows matched: 1  Changed: 1  Warnings: 0
+
+--------------
+ROLLBACK
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+SHOW WARNINGS
+--------------
+
+Empty set
+
+--------------
+SELECT id, bal FROM acct_innodb WHERE id = 1
+--------------
+
+id	bal
+1	100
+1 row in set
+
+Bye
+--- Aria
+--------------
+START TRANSACTION
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+UPDATE acct_aria SET bal = bal - 50 WHERE id = 1
+--------------
+
+Query OK, 1 row affected
+Rows matched: 1  Changed: 1  Warnings: 0
+
+--------------
+ROLLBACK
+--------------
+
+Query OK, 0 rows affected, 1 warning
+
+--------------
+SHOW WARNINGS
+--------------
+
+Level	Code	Message
+Warning	1196	Some non-transactional changed tables couldn't be rolled back
+1 row in set
+
+--------------
+SELECT id, bal FROM acct_aria WHERE id = 1
+--------------
+
+id	bal
+1	50
+1 row in set
+
+Bye
+--- RocksDB
+--------------
+START TRANSACTION
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+UPDATE acct_rocksdb SET bal = bal - 50 WHERE id = 1
+--------------
+
+Query OK, 1 row affected
+Rows matched: 1  Changed: 1  Warnings: 0
+
+--------------
+ROLLBACK
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+SHOW WARNINGS
+--------------
+
+Empty set
+
+--------------
+SELECT id, bal FROM acct_rocksdb WHERE id = 1
+--------------
+
+id	bal
+1	100
+1 row in set
+
+Bye
+
+==================================================================
+T2: isolation levels. Session A reads row 1 three times while session B updates it.
+==================================================================
+Timeline: A read1 (t=0) | B UPDATE bal=999 (t=0.5) | A read2 (t=1.5, B NOT committed) | B COMMIT (t=2.5) | A read3 (t=3.5)
+
+--- InnoDB @ READ UNCOMMITTED
+A read1: 100
+A read2: 999
+A read3: 999
+
+--- Aria @ READ UNCOMMITTED
+A read1: 100
+A read2: 999
+A read3: 999
+
+--- RocksDB @ READ UNCOMMITTED
+
+--- InnoDB @ READ COMMITTED
+A read1: 100
+A read2: 100
+A read3: 999
+
+--- Aria @ READ COMMITTED
+A read1: 100
+A read2: 999
+A read3: 999
+
+--- RocksDB @ READ COMMITTED
+A read1: 100
+A read2: 100
+A read3: 999
+
+--- InnoDB @ REPEATABLE READ
+A read1: 100
+A read2: 100
+A read3: 100
+
+--- Aria @ REPEATABLE READ
+A read1: 100
+A read2: 999
+A read3: 999
+
+--- RocksDB @ REPEATABLE READ
+A read1: 100
+A read2: 100
+A read3: 100
+
+Expected (transactional engine): RU 100/999/999 (dirty read), RC 100/100/999 (non-repeatable read), RR 100/100/100.
+Non-transactional engine (Aria): 100/999/999 at every level -- isolation levels have no effect.
+
+==================================================================
+T3: concurrent writes. A updates row 1 and holds its transaction 5 s; B then updates row 1.
+==================================================================
+--- InnoDB
+B UPDATE took 4.01 s
+id	bal
+1	111
+--- Aria
+B UPDATE took 0.16 s
+id	bal
+1	111
+--- RocksDB
+B UPDATE took 1.18 s
+id	bal
+1	101
+Expected: InnoDB/MyRocks make B wait ~4 s (row lock held to commit). Aria: B waits only for A's single statement.
+
+==================================================================
+T4: lost updates. 4 sessions x 200 transactions: read balance, then write balance+1.
+==================================================================
+--- InnoDB: expected 800, got 800
+--- Aria: expected 800, got 447
+--- RocksDB: expected 800, got 800
+SELECT ... FOR UPDATE locks the row until COMMIT on transactional engines, so no update is lost.
+On Aria the lock ends with each statement, so updates can be lost between the SELECT and the UPDATE.
+
+==================================================================
+Task 4 (T1-T4) finished
+==================================================================

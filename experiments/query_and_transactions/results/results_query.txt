@@ -1,0 +1,1375 @@
+
+==================================================================
+PART A: statistics each engine reports to the optimizer
+==================================================================
+--- InnoDB (q_innodb) ---
+TABLE_NAME	ENGINE	est_rows	AVG_ROW_LENGTH	DATA_LENGTH	INDEX_LENGTH
+customers	InnoDB	19876	79	1589248	0
+orders	InnoDB	298838	75	22593536	14712832
+TABLE_NAME	INDEX_NAME	CARDINALITY
+customers	PRIMARY	19876
+orders	idx_c_id	17578
+orders	idx_o_date	366
+orders	PRIMARY	298838
+--- Aria (q_aria) ---
+TABLE_NAME	ENGINE	est_rows	AVG_ROW_LENGTH	DATA_LENGTH	INDEX_LENGTH
+customers	Aria	20000	43	876544	204800
+orders	Aria	300000	62	18817024	7864320
+TABLE_NAME	INDEX_NAME	CARDINALITY
+customers	PRIMARY	20000
+orders	idx_c_id	20000
+orders	idx_o_date	365
+orders	PRIMARY	300000
+--- RocksDB (q_rocksdb) ---
+TABLE_NAME	ENGINE	est_rows	AVG_ROW_LENGTH	DATA_LENGTH	INDEX_LENGTH
+customers	ROCKSDB	0	0	0	0
+orders	ROCKSDB	0	0	0	0
+TABLE_NAME	INDEX_NAME	CARDINALITY
+customers	PRIMARY	0
+orders	idx_c_id	0
+orders	idx_o_date	0
+orders	PRIMARY	0
+
+==================================================================
+PART B: same queries on every engine (no histograms yet)
+==================================================================
+
+##### InnoDB  Q1 : SELECT COUNT(*), SUM(amount) FROM orders WHERE o_date BETWEEN '2024-03-01' AND '2024-03-31'
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	orders	ALL	idx_o_date	NULL	NULL	NULL	298838	Using where
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 49.8993632,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "ALL",
+          "possible_keys": ["idx_o_date"],
+          "loops": 1,
+          "rows": 298838,
+          "cost": 49.8993632,
+          "filtered": 17.11027336,
+          "attached_condition": "orders.o_date between '2024-03-01' and '2024-03-31'"
+        }
+      }
+    ]
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.110242214
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 49.8993632,
+    "r_loops": 1,
+    "r_total_time_ms": 49.55712111,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "ALL",
+          "possible_keys": ["idx_o_date"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 298838,
+          "r_rows": 300000,
+          "cost": 49.8993632,
+          "r_table_time_ms": 36.11988738,
+          "r_other_time_ms": 13.43015991,
+          "r_engine_stats": {
+            "pages_accessed": 1358
+          },
+          "filtered": 17.11027336,
+          "r_total_filtered": 8.47,
+          "attached_condition": "orders.o_date between '2024-03-01' and '2024-03-31'",
+          "r_filtered": 8.47
+        }
+      }
+    ]
+  }
+}
+
+##### InnoDB  Q2 : SELECT * FROM orders WHERE o_id = 123456
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	orders	const	PRIMARY	PRIMARY	4	const	1	
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "const",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": ["o_id"],
+          "ref": ["const"],
+          "rows": 1,
+          "filtered": 100
+        }
+      }
+    ]
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.055176069
+  },
+  "query_block": {
+    "select_id": 1,
+    "r_loops": 1,
+    "r_total_time_ms": 0.002539481,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "const",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": ["o_id"],
+          "ref": ["const"],
+          "r_loops": 0,
+          "rows": 1,
+          "r_rows": null,
+          "r_engine_stats": {
+            "pages_accessed": 3
+          },
+          "filtered": 100,
+          "r_total_filtered": null,
+          "r_filtered": null
+        }
+      }
+    ]
+  }
+}
+
+##### InnoDB  Q3 : SELECT c.region, COUNT(*), SUM(o.amount) FROM customers c JOIN orders o ON o.c_id = c.c_id WHERE o.status = 'X' AND c.region = 'WEST' GROUP BY c.region
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	o	ALL	idx_c_id	NULL	NULL	NULL	298838	Using where
+1	SIMPLE	c	eq_ref	PRIMARY	PRIMARY	4	q_innodb.o.c_id	1	Using where
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 519.4879869,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ALL",
+          "possible_keys": ["idx_c_id"],
+          "loops": 1,
+          "rows": 298838,
+          "cost": 49.8993632,
+          "filtered": 100,
+          "attached_condition": "o.`status` = 'X'"
+        }
+      },
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "eq_ref",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_innodb.o.c_id"],
+          "loops": 298838,
+          "rows": 1,
+          "cost": 267.3721231,
+          "filtered": 100,
+          "attached_condition": "c.region = 'WEST'"
+        }
+      }
+    ]
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.10263951
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 519.4879869,
+    "r_loops": 1,
+    "r_total_time_ms": 54.89645242,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ALL",
+          "possible_keys": ["idx_c_id"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 298838,
+          "r_rows": 300000,
+          "cost": 49.8993632,
+          "r_table_time_ms": 40.88518177,
+          "r_other_time_ms": 12.37999387,
+          "r_engine_stats": {
+            "pages_accessed": 1346
+          },
+          "filtered": 100,
+          "r_total_filtered": 0.5,
+          "attached_condition": "o.`status` = 'X'",
+          "r_filtered": 0.5
+        }
+      },
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "eq_ref",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_innodb.o.c_id"],
+          "loops": 298838,
+          "r_loops": 1500,
+          "rows": 1,
+          "r_rows": 1,
+          "cost": 267.3721231,
+          "r_table_time_ms": 1.52190072,
+          "r_other_time_ms": 0.105042086,
+          "r_engine_stats": {
+            "pages_accessed": 3015
+          },
+          "filtered": 100,
+          "r_total_filtered": 0,
+          "attached_condition": "c.region = 'WEST'",
+          "r_filtered": 0
+        }
+      }
+    ]
+  }
+}
+
+##### InnoDB  Q4 : SELECT c_id, COUNT(*) AS n FROM orders GROUP BY c_id ORDER BY n DESC LIMIT 5
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	orders	index	NULL	idx_c_id	4	NULL	298838	Using index; Using temporary; Using filesort
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 44.00752915,
+    "filesort": {
+      "sort_key": "count(0) desc",
+      "temporary_table": {
+        "nested_loop": [
+          {
+            "table": {
+              "table_name": "orders",
+              "access_type": "index",
+              "key": "idx_c_id",
+              "key_length": "4",
+              "used_key_parts": ["c_id"],
+              "loops": 1,
+              "rows": 298838,
+              "cost": 44.00752915,
+              "filtered": 100,
+              "using_index": true
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.076275873
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 44.00752915,
+    "r_loops": 1,
+    "r_total_time_ms": 56.91873262,
+    "filesort": {
+      "sort_key": "count(0) desc",
+      "r_loops": 1,
+      "r_total_time_ms": 0.843979404,
+      "r_limit": 5,
+      "r_used_priority_queue": true,
+      "r_output_rows": 6,
+      "r_sort_mode": "sort_key,rowid",
+      "temporary_table": {
+        "nested_loop": [
+          {
+            "table": {
+              "table_name": "orders",
+              "access_type": "index",
+              "key": "idx_c_id",
+              "key_length": "4",
+              "used_key_parts": ["c_id"],
+              "loops": 1,
+              "r_loops": 1,
+              "rows": 298838,
+              "r_rows": 300000,
+              "cost": 44.00752915,
+              "r_table_time_ms": 38.60760489,
+              "r_other_time_ms": 17.44650696,
+              "r_engine_stats": {
+                "pages_accessed": 357
+              },
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "r_filtered": 100,
+              "using_index": true
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+
+##### Aria  Q1 : SELECT COUNT(*), SUM(amount) FROM orders WHERE o_date BETWEEN '2024-03-01' AND '2024-03-31'
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	orders	range	idx_o_date	idx_o_date	3	NULL	25395	Using index condition
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 9.632221694,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "range",
+          "possible_keys": ["idx_o_date"],
+          "key": "idx_o_date",
+          "key_length": "3",
+          "used_key_parts": ["o_date"],
+          "loops": 1,
+          "rows": 25395,
+          "cost": 9.632221694,
+          "filtered": 100,
+          "index_condition": "orders.o_date between '2024-03-01' and '2024-03-31'"
+        }
+      }
+    ]
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.076973637
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 9.632221694,
+    "r_loops": 1,
+    "r_total_time_ms": 36.53116991,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "range",
+          "possible_keys": ["idx_o_date"],
+          "key": "idx_o_date",
+          "key_length": "3",
+          "used_key_parts": ["o_date"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 25395,
+          "r_index_rows": 25410,
+          "r_rows": 25410,
+          "cost": 9.632221694,
+          "r_table_time_ms": 33.44304959,
+          "r_other_time_ms": 3.077836734,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": 100,
+          "index_condition": "orders.o_date between '2024-03-01' and '2024-03-31'",
+          "r_icp_filtered": 100,
+          "r_filtered": 100
+        }
+      }
+    ]
+  }
+}
+
+##### Aria  Q2 : SELECT * FROM orders WHERE o_id = 123456
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	orders	const	PRIMARY	PRIMARY	4	const	1	
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "const",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": ["o_id"],
+          "ref": ["const"],
+          "rows": 1,
+          "filtered": 100
+        }
+      }
+    ]
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.058640156
+  },
+  "query_block": {
+    "select_id": 1,
+    "r_loops": 1,
+    "r_total_time_ms": 0.002582701,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "const",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": ["o_id"],
+          "ref": ["const"],
+          "r_loops": 0,
+          "rows": 1,
+          "r_rows": null,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": null,
+          "r_filtered": null
+        }
+      }
+    ]
+  }
+}
+
+##### Aria  Q3 : SELECT c.region, COUNT(*), SUM(o.amount) FROM customers c JOIN orders o ON o.c_id = c.c_id WHERE o.status = 'X' AND c.region = 'WEST' GROUP BY c.region
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	c	ALL	PRIMARY	NULL	NULL	NULL	20000	Using where
+1	SIMPLE	o	ref	idx_c_id	idx_c_id	4	q_aria.c.c_id	15	Using where
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 318.8848325,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "ALL",
+          "possible_keys": ["PRIMARY"],
+          "loops": 1,
+          "rows": 20000,
+          "cost": 2.8332764,
+          "filtered": 100,
+          "attached_condition": "c.region = 'WEST'"
+        }
+      },
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ref",
+          "possible_keys": ["idx_c_id"],
+          "key": "idx_c_id",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_aria.c.c_id"],
+          "loops": 20000,
+          "rows": 15,
+          "cost": 113.0442152,
+          "filtered": 100,
+          "attached_condition": "o.`status` = 'X'"
+        }
+      }
+    ]
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.075465687
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 318.8848325,
+    "r_loops": 1,
+    "r_total_time_ms": 11.00657073,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "ALL",
+          "possible_keys": ["PRIMARY"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 20000,
+          "r_rows": 20000,
+          "cost": 2.8332764,
+          "r_table_time_ms": 2.317060877,
+          "r_other_time_ms": 0.802860044,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": 2,
+          "attached_condition": "c.region = 'WEST'",
+          "r_filtered": 2
+        }
+      },
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ref",
+          "possible_keys": ["idx_c_id"],
+          "key": "idx_c_id",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_aria.c.c_id"],
+          "loops": 20000,
+          "r_loops": 400,
+          "rows": 15,
+          "r_rows": 15,
+          "cost": 113.0442152,
+          "r_table_time_ms": 7.564585136,
+          "r_other_time_ms": 0.31788209,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": 0,
+          "attached_condition": "o.`status` = 'X'",
+          "r_filtered": 0
+        }
+      }
+    ]
+  }
+}
+
+##### Aria  Q4 : SELECT c_id, COUNT(*) AS n FROM orders GROUP BY c_id ORDER BY n DESC LIMIT 5
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	orders	index	NULL	idx_c_id	4	NULL	300000	Using index; Using temporary; Using filesort
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 39.21092378,
+    "filesort": {
+      "sort_key": "count(0) desc",
+      "temporary_table": {
+        "nested_loop": [
+          {
+            "table": {
+              "table_name": "orders",
+              "access_type": "index",
+              "key": "idx_c_id",
+              "key_length": "4",
+              "used_key_parts": ["c_id"],
+              "loops": 1,
+              "rows": 300000,
+              "cost": 39.21092378,
+              "filtered": 100,
+              "using_index": true
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.061170644
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 39.21092378,
+    "r_loops": 1,
+    "r_total_time_ms": 31.55974684,
+    "filesort": {
+      "sort_key": "count(0) desc",
+      "r_loops": 1,
+      "r_total_time_ms": 0.778328881,
+      "r_limit": 5,
+      "r_used_priority_queue": true,
+      "r_output_rows": 6,
+      "r_sort_mode": "sort_key,rowid",
+      "temporary_table": {
+        "nested_loop": [
+          {
+            "table": {
+              "table_name": "orders",
+              "access_type": "index",
+              "key": "idx_c_id",
+              "key_length": "4",
+              "used_key_parts": ["c_id"],
+              "loops": 1,
+              "r_loops": 1,
+              "rows": 300000,
+              "r_rows": 300000,
+              "cost": 39.21092378,
+              "r_table_time_ms": 17.54437154,
+              "r_other_time_ms": 13.2154677,
+              "r_engine_stats": {},
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "r_filtered": 100,
+              "using_index": true
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+
+##### RocksDB  Q1 : SELECT COUNT(*), SUM(amount) FROM orders WHERE o_date BETWEEN '2024-03-01' AND '2024-03-31'
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	orders	range	idx_o_date	idx_o_date	3	NULL	27196	Using index condition
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 52.83021106,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "range",
+          "possible_keys": ["idx_o_date"],
+          "key": "idx_o_date",
+          "key_length": "3",
+          "used_key_parts": ["o_date"],
+          "loops": 1,
+          "rows": 27196,
+          "cost": 52.83021106,
+          "filtered": 100,
+          "index_condition": "orders.o_date between '2024-03-01' and '2024-03-31'"
+        }
+      }
+    ]
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.075531141
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 52.83021106,
+    "r_loops": 1,
+    "r_total_time_ms": 53.06384187,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "range",
+          "possible_keys": ["idx_o_date"],
+          "key": "idx_o_date",
+          "key_length": "3",
+          "used_key_parts": ["o_date"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 27196,
+          "r_index_rows": 25410,
+          "r_rows": 25410,
+          "cost": 52.83021106,
+          "r_table_time_ms": 49.53557262,
+          "r_other_time_ms": 3.490639959,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": 100,
+          "index_condition": "orders.o_date between '2024-03-01' and '2024-03-31'",
+          "r_icp_filtered": 100,
+          "r_filtered": 100
+        }
+      }
+    ]
+  }
+}
+
+##### RocksDB  Q2 : SELECT * FROM orders WHERE o_id = 123456
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	orders	const	PRIMARY	PRIMARY	4	const	1	
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "const",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": ["o_id"],
+          "ref": ["const"],
+          "rows": 1,
+          "filtered": 100
+        }
+      }
+    ]
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.07161412
+  },
+  "query_block": {
+    "select_id": 1,
+    "r_loops": 1,
+    "r_total_time_ms": 0.002234444,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "orders",
+          "access_type": "const",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": ["o_id"],
+          "ref": ["const"],
+          "r_loops": 0,
+          "rows": 1,
+          "r_rows": null,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": null,
+          "r_filtered": null
+        }
+      }
+    ]
+  }
+}
+
+##### RocksDB  Q3 : SELECT c.region, COUNT(*), SUM(o.amount) FROM customers c JOIN orders o ON o.c_id = c.c_id WHERE o.status = 'X' AND c.region = 'WEST' GROUP BY c.region
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	c	ALL	PRIMARY	NULL	NULL	NULL	39345	Using where
+1	SIMPLE	o	ref	idx_c_id	idx_c_id	4	q_rocksdb.c.c_id	2	Using where
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 245.1504009,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "ALL",
+          "possible_keys": ["PRIMARY"],
+          "loops": 1,
+          "rows": 39345,
+          "cost": 9.7120392,
+          "filtered": 100,
+          "attached_condition": "c.region = 'WEST'"
+        }
+      },
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ref",
+          "possible_keys": ["idx_c_id"],
+          "key": "idx_c_id",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_rocksdb.c.c_id"],
+          "loops": 39345,
+          "rows": 2,
+          "cost": 182.6004366,
+          "filtered": 100,
+          "attached_condition": "o.`status` = 'X'"
+        }
+      }
+    ]
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.076201175
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 245.1504009,
+    "r_loops": 1,
+    "r_total_time_ms": 18.95201634,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "ALL",
+          "possible_keys": ["PRIMARY"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 39345,
+          "r_rows": 20000,
+          "cost": 9.7120392,
+          "r_table_time_ms": 4.683518848,
+          "r_other_time_ms": 0.941370569,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": 2,
+          "attached_condition": "c.region = 'WEST'",
+          "r_filtered": 2
+        }
+      },
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ref",
+          "possible_keys": ["idx_c_id"],
+          "key": "idx_c_id",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_rocksdb.c.c_id"],
+          "loops": 39345,
+          "r_loops": 400,
+          "rows": 2,
+          "r_rows": 15,
+          "cost": 182.6004366,
+          "r_table_time_ms": 12.92667635,
+          "r_other_time_ms": 0.372336661,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": 0,
+          "attached_condition": "o.`status` = 'X'",
+          "r_filtered": 0
+        }
+      }
+    ]
+  }
+}
+
+##### RocksDB  Q4 : SELECT c_id, COUNT(*) AS n FROM orders GROUP BY c_id ORDER BY n DESC LIMIT 5
+--- EXPLAIN (tabular)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	Extra
+1	SIMPLE	orders	index	NULL	idx_c_id	4	NULL	878775	Using index; Using temporary; Using filesort
+--- EXPLAIN FORMAT=JSON
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 262.850991,
+    "filesort": {
+      "sort_key": "count(0) desc",
+      "temporary_table": {
+        "nested_loop": [
+          {
+            "table": {
+              "table_name": "orders",
+              "access_type": "index",
+              "key": "idx_c_id",
+              "key_length": "4",
+              "used_key_parts": ["c_id"],
+              "loops": 1,
+              "rows": 878775,
+              "cost": 262.850991,
+              "filtered": 100,
+              "using_index": true
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+--- ANALYZE FORMAT=JSON (actual rows r_rows and time r_total_time_ms)
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.06997651
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 262.850991,
+    "r_loops": 1,
+    "r_total_time_ms": 118.1986396,
+    "filesort": {
+      "sort_key": "count(0) desc",
+      "r_loops": 1,
+      "r_total_time_ms": 0.827957064,
+      "r_limit": 5,
+      "r_used_priority_queue": true,
+      "r_output_rows": 6,
+      "r_sort_mode": "sort_key,rowid",
+      "temporary_table": {
+        "nested_loop": [
+          {
+            "table": {
+              "table_name": "orders",
+              "access_type": "index",
+              "key": "idx_c_id",
+              "key_length": "4",
+              "used_key_parts": ["c_id"],
+              "loops": 1,
+              "r_loops": 1,
+              "rows": 878775,
+              "r_rows": 300000,
+              "cost": 262.850991,
+              "r_table_time_ms": 99.89988176,
+              "r_other_time_ms": 17.43839086,
+              "r_engine_stats": {},
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "r_filtered": 100,
+              "using_index": true
+            }
+          }
+        ]
+      }
+    }
+  }
+}
+
+==================================================================
+PART C: histograms -- BEFORE persistent statistics
+==================================================================
+
+##### InnoDB BEFORE: filter on non-indexed skewed column (true selectivity 0.5%)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	orders	ALL	NULL	NULL	NULL	NULL	298838	100.00	Using where
+##### InnoDB BEFORE: Q3 join
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	o	ALL	idx_c_id	NULL	NULL	NULL	298838	100.00	Using where
+1	SIMPLE	c	eq_ref	PRIMARY	PRIMARY	4	q_innodb.o.c_id	1	100.00	Using where
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.079588815
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 519.4879869,
+    "r_loops": 1,
+    "r_total_time_ms": 54.19367467,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ALL",
+          "possible_keys": ["idx_c_id"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 298838,
+          "r_rows": 300000,
+          "cost": 49.8993632,
+          "r_table_time_ms": 40.34110597,
+          "r_other_time_ms": 12.28238761,
+          "r_engine_stats": {
+            "pages_accessed": 1346
+          },
+          "filtered": 100,
+          "r_total_filtered": 0.5,
+          "attached_condition": "o.`status` = 'X'",
+          "r_filtered": 0.5
+        }
+      },
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "eq_ref",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_innodb.o.c_id"],
+          "loops": 298838,
+          "r_loops": 1500,
+          "rows": 1,
+          "r_rows": 1,
+          "cost": 267.3721231,
+          "r_table_time_ms": 1.455683341,
+          "r_other_time_ms": 0.109829502,
+          "r_engine_stats": {
+            "pages_accessed": 3015
+          },
+          "filtered": 100,
+          "r_total_filtered": 0,
+          "attached_condition": "c.region = 'WEST'",
+          "r_filtered": 0
+        }
+      }
+    ]
+  }
+}
+
+##### Aria BEFORE: filter on non-indexed skewed column (true selectivity 0.5%)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	orders	ALL	NULL	NULL	NULL	NULL	300000	100.00	Using where
+##### Aria BEFORE: Q3 join
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	c	ALL	PRIMARY	NULL	NULL	NULL	20000	100.00	Using where
+1	SIMPLE	o	ref	idx_c_id	idx_c_id	4	q_aria.c.c_id	15	100.00	Using where
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.072007346
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 318.8848325,
+    "r_loops": 1,
+    "r_total_time_ms": 6.484013773,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "ALL",
+          "possible_keys": ["PRIMARY"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 20000,
+          "r_rows": 20000,
+          "cost": 2.8332764,
+          "r_table_time_ms": 1.097970495,
+          "r_other_time_ms": 0.767402241,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": 2,
+          "attached_condition": "c.region = 'WEST'",
+          "r_filtered": 2
+        }
+      },
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ref",
+          "possible_keys": ["idx_c_id"],
+          "key": "idx_c_id",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_aria.c.c_id"],
+          "loops": 20000,
+          "r_loops": 400,
+          "rows": 15,
+          "r_rows": 15,
+          "cost": 113.0442152,
+          "r_table_time_ms": 4.32822057,
+          "r_other_time_ms": 0.286876186,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": 0,
+          "attached_condition": "o.`status` = 'X'",
+          "r_filtered": 0
+        }
+      }
+    ]
+  }
+}
+
+##### RocksDB BEFORE: filter on non-indexed skewed column (true selectivity 0.5%)
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	orders	ALL	NULL	NULL	NULL	NULL	878775	100.00	Using where
+##### RocksDB BEFORE: Q3 join
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	c	ALL	PRIMARY	NULL	NULL	NULL	39345	100.00	Using where
+1	SIMPLE	o	ref	idx_c_id	idx_c_id	4	q_rocksdb.c.c_id	2	100.00	Using where
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.073577752
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 245.1504009,
+    "r_loops": 1,
+    "r_total_time_ms": 18.04448695,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "ALL",
+          "possible_keys": ["PRIMARY"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 39345,
+          "r_rows": 20000,
+          "cost": 9.7120392,
+          "r_table_time_ms": 3.944164322,
+          "r_other_time_ms": 0.932402316,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": 2,
+          "attached_condition": "c.region = 'WEST'",
+          "r_filtered": 2
+        }
+      },
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ref",
+          "possible_keys": ["idx_c_id"],
+          "key": "idx_c_id",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_rocksdb.c.c_id"],
+          "loops": 39345,
+          "r_loops": 400,
+          "rows": 2,
+          "r_rows": 15,
+          "cost": 182.6004366,
+          "r_table_time_ms": 12.74669371,
+          "r_other_time_ms": 0.394004819,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": 0,
+          "attached_condition": "o.`status` = 'X'",
+          "r_filtered": 0
+        }
+      }
+    ]
+  }
+}
+
+==================================================================
+Collecting engine-independent statistics + histograms
+==================================================================
+Table	Op	Msg_type	Msg_text
+q_innodb.customers	analyze	status	Engine-independent statistics collected
+q_innodb.customers	analyze	status	OK
+Table	Op	Msg_type	Msg_text
+q_innodb.orders	analyze	status	Engine-independent statistics collected
+q_innodb.orders	analyze	status	OK
+--- histograms stored for q_innodb
+table_name	column_name	hist_type	histogram_start
+customers	region	JSON_HB	{\n  "target_histogram_size": 254,\n  "collected_at": "2026-11-30 01:24:38",\n  "collected_by": "11.8.10-MariaDB",\n  "histogram_hb": [\n    {\n      "start": "EAST",\n      "size": 0.08,\n      "ndv": 1\n    },\n    {\n      "start": "NORTH",\n      "size": 0.7,\n      "ndv": 1\n    },\n    {\n      "start": "SOUT
+orders	status	JSON_HB	{\n  "target_histogram_size": 254,\n  "collected_at": "2026-11-30 01:24:38",\n  "collected_by": "11.8.10-MariaDB",\n  "histogram_hb": [\n    {\n      "start": "F",\n      "size": 0.97,\n      "ndv": 1\n    },\n    {\n      "start": "P",\n      "size": 0.025,\n      "ndv": 1\n    },\n    {\n      "start": "X",\n     
+Table	Op	Msg_type	Msg_text
+q_aria.customers	analyze	status	Engine-independent statistics collected
+q_aria.customers	analyze	status	OK
+Table	Op	Msg_type	Msg_text
+q_aria.orders	analyze	status	Engine-independent statistics collected
+q_aria.orders	analyze	status	Table is already up to date
+--- histograms stored for q_aria
+table_name	column_name	hist_type	histogram_start
+customers	region	JSON_HB	{\n  "target_histogram_size": 254,\n  "collected_at": "2026-11-30 01:24:39",\n  "collected_by": "11.8.10-MariaDB",\n  "histogram_hb": [\n    {\n      "start": "EAST",\n      "size": 0.08,\n      "ndv": 1\n    },\n    {\n      "start": "NORTH",\n      "size": 0.7,\n      "ndv": 1\n    },\n    {\n      "start": "SOUT
+orders	status	JSON_HB	{\n  "target_histogram_size": 254,\n  "collected_at": "2026-11-30 01:24:39",\n  "collected_by": "11.8.10-MariaDB",\n  "histogram_hb": [\n    {\n      "start": "F",\n      "size": 0.97,\n      "ndv": 1\n    },\n    {\n      "start": "P",\n      "size": 0.025,\n      "ndv": 1\n    },\n    {\n      "start": "X",\n     
+Table	Op	Msg_type	Msg_text
+q_rocksdb.customers	analyze	status	Engine-independent statistics collected
+q_rocksdb.customers	analyze	status	OK
+Table	Op	Msg_type	Msg_text
+q_rocksdb.orders	analyze	status	Engine-independent statistics collected
+q_rocksdb.orders	analyze	status	OK
+--- histograms stored for q_rocksdb
+table_name	column_name	hist_type	histogram_start
+customers	region	JSON_HB	{\n  "target_histogram_size": 254,\n  "collected_at": "2026-11-30 01:24:40",\n  "collected_by": "11.8.10-MariaDB",\n  "histogram_hb": [\n    {\n      "start": "EAST",\n      "size": 0.08,\n      "ndv": 1\n    },\n    {\n      "start": "NORTH",\n      "size": 0.7,\n      "ndv": 1\n    },\n    {\n      "start": "SOUT
+orders	status	JSON_HB	{\n  "target_histogram_size": 254,\n  "collected_at": "2026-11-30 01:24:40",\n  "collected_by": "11.8.10-MariaDB",\n  "histogram_hb": [\n    {\n      "start": "F",\n      "size": 0.97,\n      "ndv": 1\n    },\n    {\n      "start": "P",\n      "size": 0.025,\n      "ndv": 1\n    },\n    {\n      "start": "X",\n     
+
+==================================================================
+PART C: histograms -- AFTER persistent statistics
+==================================================================
+
+##### InnoDB AFTER: filter on non-indexed skewed column
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	orders	ALL	NULL	NULL	NULL	NULL	300000	0.50	Using where
+##### InnoDB AFTER: Q3 join
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	c	ALL	PRIMARY	NULL	NULL	NULL	20000	2.00	Using where
+1	SIMPLE	o	ref	idx_c_id	idx_c_id	4	q_innodb.c.c_id	15	0.50	Using where
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.080606356
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 14.9022288,
+    "r_loops": 1,
+    "r_total_time_ms": 15.65150371,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "ALL",
+          "possible_keys": ["PRIMARY"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 20000,
+          "r_rows": 20000,
+          "cost": 3.3529156,
+          "r_table_time_ms": 3.597654172,
+          "r_other_time_ms": 1.077731342,
+          "r_engine_stats": {
+            "pages_accessed": 64
+          },
+          "filtered": 2,
+          "r_total_filtered": 2,
+          "attached_condition": "c.region = 'WEST'",
+          "r_filtered": 2
+        }
+      },
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ref",
+          "possible_keys": ["idx_c_id"],
+          "key": "idx_c_id",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_innodb.c.c_id"],
+          "loops": 400,
+          "r_loops": 400,
+          "rows": 15,
+          "r_rows": 15,
+          "cost": 7.5807488,
+          "r_table_time_ms": 10.59271074,
+          "r_other_time_ms": 0.379584363,
+          "r_engine_stats": {
+            "pages_accessed": 18812
+          },
+          "filtered": 0.5,
+          "r_total_filtered": 0,
+          "attached_condition": "o.`status` = 'X'",
+          "r_filtered": 0
+        }
+      }
+    ]
+  }
+}
+
+##### Aria AFTER: filter on non-indexed skewed column
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	orders	ALL	NULL	NULL	NULL	NULL	300000	0.50	Using where
+##### Aria AFTER: Q3 join
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	c	ALL	PRIMARY	NULL	NULL	NULL	20000	2.00	Using where
+1	SIMPLE	o	ref	idx_c_id	idx_c_id	4	q_aria.c.c_id	15	0.50	Using where
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.087649201
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 10.1449948,
+    "r_loops": 1,
+    "r_total_time_ms": 6.831784794,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "ALL",
+          "possible_keys": ["PRIMARY"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 20000,
+          "r_rows": 20000,
+          "cost": 2.8332764,
+          "r_table_time_ms": 1.111581264,
+          "r_other_time_ms": 0.777028536,
+          "r_engine_stats": {},
+          "filtered": 2,
+          "r_total_filtered": 2,
+          "attached_condition": "c.region = 'WEST'",
+          "r_filtered": 2
+        }
+      },
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ref",
+          "possible_keys": ["idx_c_id"],
+          "key": "idx_c_id",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_aria.c.c_id"],
+          "loops": 400,
+          "r_loops": 400,
+          "rows": 15,
+          "r_rows": 15,
+          "cost": 3.343154,
+          "r_table_time_ms": 4.620013581,
+          "r_other_time_ms": 0.309489685,
+          "r_engine_stats": {},
+          "filtered": 0.5,
+          "r_total_filtered": 0,
+          "attached_condition": "o.`status` = 'X'",
+          "r_filtered": 0
+        }
+      }
+    ]
+  }
+}
+
+##### RocksDB AFTER: filter on non-indexed skewed column
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	orders	ALL	NULL	NULL	NULL	NULL	300000	0.50	Using where
+##### RocksDB AFTER: Q3 join
+id	select_type	table	type	possible_keys	key	key_len	ref	rows	filtered	Extra
+1	SIMPLE	c	ALL	PRIMARY	NULL	NULL	NULL	20000	2.00	Using where
+1	SIMPLE	o	ref	idx_c_id	idx_c_id	4	q_rocksdb.c.c_id	15	0.50	Using where
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.079718225
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 21.836614,
+    "r_loops": 1,
+    "r_total_time_ms": 18.39335971,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "ALL",
+          "possible_keys": ["PRIMARY"],
+          "loops": 1,
+          "r_loops": 1,
+          "rows": 20000,
+          "r_rows": 20000,
+          "cost": 4.9825736,
+          "r_table_time_ms": 3.918746525,
+          "r_other_time_ms": 0.945352795,
+          "r_engine_stats": {},
+          "filtered": 2,
+          "r_total_filtered": 2,
+          "attached_condition": "c.region = 'WEST'",
+          "r_filtered": 2
+        }
+      },
+      {
+        "table": {
+          "table_name": "o",
+          "access_type": "ref",
+          "possible_keys": ["idx_c_id"],
+          "key": "idx_c_id",
+          "key_length": "4",
+          "used_key_parts": ["c_id"],
+          "ref": ["q_rocksdb.c.c_id"],
+          "loops": 400,
+          "r_loops": 400,
+          "rows": 15,
+          "r_rows": 15,
+          "cost": 12.885476,
+          "r_table_time_ms": 13.14804166,
+          "r_other_time_ms": 0.362211713,
+          "r_engine_stats": {},
+          "filtered": 0.5,
+          "r_total_filtered": 0,
+          "attached_condition": "o.`status` = 'X'",
+          "r_filtered": 0
+        }
+      }
+    ]
+  }
+}
+
+==================================================================
+Task 3 finished
+==================================================================

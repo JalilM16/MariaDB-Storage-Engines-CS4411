@@ -12,7 +12,7 @@ experiments in our report.
 | Folder | Report section | Contents |
 |---|---|---|
 | [`benchmarks/`](benchmarks/) | 7 Performance Case Study | Docker lab (one container per engine), sysbench OLTP runs, TPC-H SF1 load, index build and 22 queries, disk-size measurements, raw results, CSVs and charts |
-| [`experiments/`](experiments/) | 5 Query Processing, 6 Transactions | Optimizer/statistics experiments and transaction experiments (rollback, isolation levels, concurrent writes, simulated crash) |
+| [`experiments/query_and_transactions/`](experiments/query_and_transactions/) | 5 Query Processing, 6 Transactions | Optimizer/statistics experiments (engine statistics, plans and `r_rows` per engine, histograms) and transaction experiments (rollback, isolation levels, concurrent writes, lost updates, simulated crash) on InnoDB, Aria and MyRocks. Run natively on Windows with MariaDB 11.8.10, because Docker could not start on that PC; the Docker setup is included too |
 
 The presentation demo uses a separate application, an online store (C++/Qt) built on MariaDB with InnoDB:
 https://github.com/Samkolodii/OnlineStoreCS4411

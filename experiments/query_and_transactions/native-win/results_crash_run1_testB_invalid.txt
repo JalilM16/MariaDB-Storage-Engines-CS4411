@@ -1,0 +1,92 @@
+
+=============== TEST A (InnoDB): crash in the middle of a 2-statement transaction ===============
+Before: total balance = 10000000
+Just before crash (READ UNCOMMITTED peek): rows debited = 50000
+>>> taskkill /F /IM mariadbd.exe  (simulated crash)
+server is up
+>>> server restarted
+After restart: total balance = 10000000 (expected 10000000 if atomic)
+Rows debited and still debited = 0
+Rows credited                  = 0
+
+=============== TEST B (InnoDB): crash in the middle of ONE long UPDATE statement ===============
+Just before crash (READ UNCOMMITTED peek): rows updated so far = 100000
+>>> taskkill /F /IM mariadbd.exe  (simulated crash)
+server is up
+>>> server restarted
+After restart: rows updated (bal = 101) = 100000 of 100000
+               rows untouched (bal = 100) = 0
+
+=============== TEST A (Aria): crash in the middle of a 2-statement transaction ===============
+Before: total balance = 10000000
+Just before crash (READ UNCOMMITTED peek): rows debited = 50000
+>>> taskkill /F /IM mariadbd.exe  (simulated crash)
+server is up
+>>> server restarted
+After restart: total balance = 9500000 (expected 10000000 if atomic)
+Rows debited and still debited = 50000
+Rows credited                  = 0
+
+=============== TEST B (Aria): crash in the middle of ONE long UPDATE statement ===============
+Just before crash (READ UNCOMMITTED peek): rows updated so far = 100000
+>>> taskkill /F /IM mariadbd.exe  (simulated crash)
+server is up
+>>> server restarted
+After restart: rows updated (bal = 101) = 100000 of 100000
+               rows untouched (bal = 100) = 0
+
+=============== Recovery messages from the server log (data\mariadbd.err) ===============
+
+2026-11-30  1:27:51 0 [Note] InnoDB: Loading buffer pool(s) from 
+c:\Users\Admin\Desktop\mariadb-project\fin-experiments\native-win\data\ib_buffer_pool
+2026-11-30  1:27:51 0 [Note] mariadbd.exe: SSPI: using principal name 'localhost', mech 'Negotiate'
+2026-11-30  1:27:51 0 [Note] Recovering after a crash using tc.log
+2026-11-30  1:27:51 0 [Note] Starting table crash recovery...
+2026-11-30  1:27:51 0 [Note] Crash table recovery finished.
+2026-11-30  1:27:51 0 [Note] mariadbd.exe: Event Scheduler: Loaded 0 events
+2026-11-30  1:27:51 0 [Note] 
+C:\Users\Admin\Desktop\mariadb-project\fin-experiments\native-win\mariadb-11.8.10-winx64\bin\mariadbd.exe: ready for 
+connections.
+Version: '11.8.10-MariaDB'  socket: ''  port: 3307  MariaDB Server
+2026-11-30  1:28:01 0 [Note] Starting MariaDB 11.8.10-MariaDB source revision d04ba7c69bc7fa1719cfc4b8c6393a6d8529b755 
+server_uid Tca4l+R2ko/4WeOPTDZTYrxi8ws= as process 25300
+2026-11-30  1:28:01 0 [Note] mariadbd.exe: Aria engine: starting recovery
+recovered pages: 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100% (0.0 seconds); tables to flush: 1 0 (0.0 seconds); 
+2026-11-30  1:28:01 0 [Note] mariadbd.exe: Aria engine: recovery done
+2026-11-30  1:28:01 0 [Note] InnoDB: Starting crash recovery from checkpoint LSN=22624285
+2026-11-30  1:28:01 0 [Note] InnoDB: To recover: 2386 pages
+2026-11-30  1:28:01 0 [Note] InnoDB: 128 rollback segments in 3 undo tablespaces are active.
+2026-11-30  1:28:01 0 [Note] InnoDB: log sequence number 61880630; transaction id 1722
+2026-11-30  1:28:01 0 [Note] InnoDB: Loading buffer pool(s) from 
+c:\Users\Admin\Desktop\mariadb-project\fin-experiments\native-win\data\ib_buffer_pool
+2026-11-30  1:28:01 0 [Note] mariadbd.exe: SSPI: using principal name 'localhost', mech 'Negotiate'
+2026-11-30  1:28:01 0 [Note] Recovering after a crash using tc.log
+2026-11-30  1:28:01 0 [Note] Starting table crash recovery...
+2026-11-30  1:28:01 0 [Note] Crash table recovery finished.
+2026-11-30  1:28:02 0 [Note] mariadbd.exe: Event Scheduler: Loaded 0 events
+2026-11-30  1:28:02 0 [Note] 
+C:\Users\Admin\Desktop\mariadb-project\fin-experiments\native-win\mariadb-11.8.10-winx64\bin\mariadbd.exe: ready for 
+connections.
+Version: '11.8.10-MariaDB'  socket: ''  port: 3307  MariaDB Server
+2026-11-30  1:28:11 0 [Note] Starting MariaDB 11.8.10-MariaDB source revision d04ba7c69bc7fa1719cfc4b8c6393a6d8529b755 
+server_uid Tca4l+R2ko/4WeOPTDZTYrxi8ws= as process 16264
+2026-11-30  1:28:11 0 [Note] mariadbd.exe: Aria engine: starting recovery
+recovered pages: 0% 10% 20% 30% 40% 50% 60% 70% 80% 90% 100% (0.1 seconds); tables to flush: 1 0 (0.0 seconds); 
+2026-11-30  1:28:11 0 [Note] mariadbd.exe: Aria engine: recovery done
+2026-11-30  1:28:11 0 [Note] InnoDB: Starting crash recovery from checkpoint LSN=33277793
+2026-11-30  1:28:11 0 [Note] InnoDB: To recover: 2059 pages
+2026-11-30  1:28:11 0 [Note] InnoDB: 128 rollback segments in 3 undo tablespaces are active.
+2026-11-30  1:28:11 0 [Note] InnoDB: log sequence number 61882114; transaction id 1722
+2026-11-30  1:28:11 0 [Note] InnoDB: Loading buffer pool(s) from 
+c:\Users\Admin\Desktop\mariadb-project\fin-experiments\native-win\data\ib_buffer_pool
+2026-11-30  1:28:11 0 [Note] mariadbd.exe: SSPI: using principal name 'localhost', mech 'Negotiate'
+2026-11-30  1:28:11 0 [Note] Recovering after a crash using tc.log
+2026-11-30  1:28:11 0 [Note] Starting table crash recovery...
+2026-11-30  1:28:11 0 [Note] Crash table recovery finished.
+2026-11-30  1:28:12 0 [Note] mariadbd.exe: Event Scheduler: Loaded 0 events
+2026-11-30  1:28:12 0 [Note] 
+C:\Users\Admin\Desktop\mariadb-project\fin-experiments\native-win\mariadb-11.8.10-winx64\bin\mariadbd.exe: ready for 
+connections.
+Version: '11.8.10-MariaDB'  socket: ''  port: 3307  MariaDB Server
+
+
